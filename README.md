@@ -106,3 +106,4 @@ npm test
 ## AI-assisted development
 
 This project was developed with Antigravity and Codex assistance. Generated code and changes were reviewed and tested in the repository; production provider keys and hosted backend/MCP deployments must be configured separately.
+# agentic-inventory-demo
