@@ -8,6 +8,7 @@ export function SalesPage() {
   const [total, setTotal] = useState(0);
   const [totalRevenue, setTotalRevenue] = useState(0);
   const [totalUnits, setTotalUnits] = useState(0);
+  const [hasServerAggregates, setHasServerAggregates] = useState(false);
   const [page, setPage] = useState(1);
   const limit = 15;
 
@@ -24,6 +25,8 @@ export function SalesPage() {
       const list = res.items || res.sales || res.data || [];
       setItems(list);
       setTotal(res.total ?? res.meta?.total ?? list.length);
+      const serverAgg = res.total_revenue !== undefined && res.total_units !== undefined;
+      setHasServerAggregates(serverAgg);
       setTotalRevenue(
         res.total_revenue ?? list.reduce((s, r) => s + r.quantity * r.unit_price, 0)
       );
@@ -56,11 +59,15 @@ export function SalesPage() {
           <div className="kpi-value">{total.toLocaleString('en-IN')}</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Units Sold</div>
+          <div className="kpi-label">
+            {hasServerAggregates || total <= items.length ? 'Units Sold' : 'Units Sold (this page)'}
+          </div>
           <div className="kpi-value">{totalUnits.toLocaleString('en-IN')}</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Revenue</div>
+          <div className="kpi-label">
+            {hasServerAggregates || total <= items.length ? 'Revenue' : 'Revenue (this page)'}
+          </div>
           <div className="kpi-value">{Math.round(totalRevenue).toLocaleString('en-IN')}</div>
         </div>
       </div>

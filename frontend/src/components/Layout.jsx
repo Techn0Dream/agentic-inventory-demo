@@ -1,15 +1,15 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { IS_MOCK } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const NAV_ITEMS = [
-  { to: '/dashboard', label: 'Dashboard', permission: 'dashboard:build' },
-  { to: '/products', label: 'Products', permission: 'products:read' },
-  { to: '/inventory', label: 'Inventory', permission: 'inventory:read' },
-  { to: '/sales', label: 'Sales', permission: 'sales:read' },
-  { to: '/import-export', label: 'Import / Export', permission: 'export:run' },
-  { to: '/prompt', label: 'Prompt', permission: null },
-  { to: '/audit', label: 'Audit', permission: 'audit:read' },
+  { to: '/admin/dashboard', label: 'Dashboard', permission: 'dashboard:build' },
+  { to: '/admin/products', label: 'Products', permission: 'products:read' },
+  { to: '/admin/inventory', label: 'Inventory', permission: 'inventory:read' },
+  { to: '/admin/sales', label: 'Sales', permission: 'sales:read' },
+  { to: '/admin/import-export', label: 'Import / Export', permission: 'export:run' },
+  { to: '/admin/prompt', label: 'Prompt', permission: null },
+  { to: '/admin/audit', label: 'Audit', permission: 'audit:read' },
 ];
 
 export function Layout() {
@@ -22,9 +22,9 @@ export function Layout() {
       <aside className="sidebar">
         <div>
           <div className="sidebar-brand">
-            <div className="sidebar-brand-title">Inventory Admin</div>
+            <div className="sidebar-brand-title"><span className="admin-brand-mark">A</span> Atelier Inventory</div>
             <div className="sidebar-brand-sub">
-              {IS_MOCK ? 'Mock Mode (VITE_MOCK)' : 'Connected to /api'}
+              {IS_MOCK ? 'Demo workspace · sample data' : 'Live workspace'}
             </div>
           </div>
 
@@ -42,6 +42,7 @@ export function Layout() {
         </div>
 
         <div className="sidebar-footer">
+          <Link className="sidebar-site-link" to="/">← View public site</Link>
           {user && (
             <div className="user-box">
               <div className="user-name">{user.name || user.email}</div>

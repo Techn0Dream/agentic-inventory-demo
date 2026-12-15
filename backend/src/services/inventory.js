@@ -6,6 +6,11 @@ import { requirePermission } from './common.js';
 
 const querySchema = z.object({ page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(200).default(50), q: z.string().trim().max(300).optional(), low_stock: z.enum(['true','false']).optional() });
 const changeSchema = z.object({ stock: z.number().int().min(0).optional(), delta: z.number().int().optional() }).refine((v) => Number(v.stock !== undefined) + Number(v.delta !== undefined) === 1, 'Provide exactly one of stock or delta.');
+const bulkChangeSchema = z.array(z.object({
+  sku: z.string().trim().min(1).max(255),
+  stock: z.number().int().min(0).optional(),
+  delta: z.number().int().optional()
+}).refine((v) => Number(v.stock !== undefined) + Number(v.delta !== undefined) === 1, 'Each update must provide exactly one of stock or delta.')).min(1).max(500);
 function parse(schema, value) { const result = schema.safeParse(value); if (!result.success) throw validation(result.error.issues[0]?.message); return result.data; }
 export function listInventory(actor, query = {}) {
   requirePermission(actor, 'inventory:read', 'inventory.list', 'inventory', null, query);
@@ -32,4 +37,24 @@ export function updateStock(actor, sku, input) {
   const updated = { ...current, stock };
   writeAudit(actor, 'inventory.update', 'variant', sku, { previous_stock: current.stock, stock });
   return updated;
+}
+
+export function validateBulkStockUpdate(actor, updates) {
+  requirePermission(actor, 'inventory:write', 'inventory.bulk_update', 'inventory', null, { count: Array.isArray(updates) ? updates.length : null });
+  return parse(bulkChangeSchema, updates);
+}
+
+export function bulkUpdateStock(actor, updates) {
+  const rows = validateBulkStockUpdate(actor, updates);
+  const applied = db.transaction(() => rows.map((row) => {
+    const current = db.prepare('SELECT * FROM variants WHERE sku = ?').get(row.sku);
+    if (!current) throw notFound(`SKU ${row.sku} not found.`);
+    const stock = row.stock ?? current.stock + row.delta;
+    if (!Number.isSafeInteger(stock) || stock < 0) throw validation(`Stock for ${row.sku} must be a nonnegative integer.`);
+    db.prepare('UPDATE variants SET stock = ? WHERE sku = ?').run(stock, row.sku);
+    writeAudit(actor, 'inventory.update', 'variant', row.sku, { previous_stock: current.stock, stock });
+    return { sku: row.sku, previous_stock: current.stock, stock };
+  }))();
+  writeAudit(actor, 'inventory.bulk_update', 'inventory', null, { count: applied.length });
+  return applied;
 }

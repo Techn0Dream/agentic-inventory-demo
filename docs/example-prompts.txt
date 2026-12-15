@@ -1,0 +1,10 @@
+1. List the first 10 products in the FOOTWEAR AND ACCESSORIES category.
+2. Show product ID 1 and its variants.
+3. Show me the low-stock inventory items.
+4. Set the stock for SKU 8909520548714 to 25.
+5. Add 5 units to SKU 8909520548714.
+6. Summarize sales by month from 2026-06-18 to 2026-12-15.
+7. Build a bar chart of revenue by month from 2026-06-18 to 2026-12-15.
+8. Export low-stock inventory as a CSV file.
+9. Upload an inventory spreadsheet.
+10. Delete product ID 1. (This requests confirmation; POST the returned token to /api/prompt/confirm to execute.)

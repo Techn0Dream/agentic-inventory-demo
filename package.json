@@ -1,0 +1,12 @@
+{
+  "name": "agentic-inventory",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix frontend ci && npm --prefix frontend run build",
+    "start": "npm --prefix backend start",
+    "seed": "npm --prefix backend run seed",
+    "setup:brand": "node scripts/setup-brand.js",
+    "test": "npm --prefix backend test"
+  }
+}

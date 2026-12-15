@@ -1,19 +1,24 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api, downloadWithAuth } from '../api.js';
 import { ChartRenderer } from '../components/ChartRenderer.jsx';
 import { ErrorBanner } from '../components/ErrorBanner.jsx';
 
 const EXAMPLE_PROMPTS = [
-  'show monthly revenue by category as a bar chart',
-  'show products under 2000',
-  'set stock of SKU BLK-BLA-001-38 to 40',
-  'add a product Indigo Linen Shirt 2695',
-  'delete product Olive Linen Casual Blazer',
-  'export low stock inventory',
-  'upload inventory csv',
+  'List the first 10 products in the FOOTWEAR AND ACCESSORIES category.',
+  'Show product ID 1 and its variants.',
+  'Show me the low-stock inventory items.',
+  'Set the stock for SKU 8909520548714 to 25.',
+  'Add 5 units to SKU 8909520548714.',
+  'Summarize sales by month from 2026-06-18 to 2026-12-15.',
+  'Build a bar chart of revenue by month from 2026-06-18 to 2026-12-15.',
+  'Export low-stock inventory as a CSV file.',
+  'Upload an inventory spreadsheet.',
+  'Delete product ID 1.',
 ];
 
 export function PromptPage() {
+  const navigate = useNavigate();
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
@@ -25,7 +30,6 @@ export function PromptPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [conversationId] = useState(() => `conv-${Date.now()}`);
-  const fileInputRef = useRef(null);
 
   async function sendPromptText(text) {
     const trimmed = text.trim();
@@ -41,6 +45,12 @@ export function PromptPage() {
 
     try {
       const res = await api.sendPrompt(trimmed, conversationId);
+      const shouldOpenUpload =
+        res.action === 'open_upload' ||
+        (Array.isArray(res.actions) &&
+          res.actions.some(
+            (a) => a === 'open_upload' || a?.tool === 'open_upload' || a?.action === 'open_upload'
+          ));
       setMessages((prev) => [
         ...prev,
         {
@@ -51,12 +61,10 @@ export function PromptPage() {
           pendingConfirmation: res.pendingConfirmation || null,
           dashboard: res.dashboard || null,
           download: res.download || null,
-          openUpload: res.action === 'open_upload',
+          openUpload: shouldOpenUpload,
         },
       ]);
-      if (res.action === 'open_upload' && fileInputRef.current) {
-        fileInputRef.current.click();
-      }
+      if (shouldOpenUpload) navigate('/import-export', { state: { promptUpload: true } });
     } catch (err) {
       setError(err);
       const prefix = err.status === 403 ? '403 Forbidden: ' : '';
@@ -109,37 +117,6 @@ export function PromptPage() {
     );
   }
 
-  async function handleUploadSelected(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await api.importData('inventory', file, true);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `up-${Date.now()}`,
-          role: 'assistant',
-          text: `Dry-run preview for "${file.name}": ${res.total} rows (${res.updated} valid updates, ${res.failed} errors). Visit Import / Export to apply.`,
-        },
-      ]);
-    } catch (err) {
-      setError(err);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `upe-${Date.now()}`,
-          role: 'error',
-          text: `${err.status === 403 ? '403 Forbidden: ' : ''}${err.message}`,
-        },
-      ]);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div>
       <div className="page-header">
@@ -152,14 +129,6 @@ export function PromptPage() {
       </div>
 
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".csv,.xlsx,.xls"
-        style={{ display: 'none' }}
-        onChange={handleUploadSelected}
-      />
 
       <div className="chat-layout">
         <div className="chip-row">
@@ -233,23 +202,15 @@ export function PromptPage() {
                   <button
                     type="button"
                     className="btn btn-sm btn-accent"
-                    onClick={() =>
-                      downloadWithAuth(m.download.url, m.download.filename || 'export.csv')
-                    }
+                    onClick={() => {
+                      const inferredExt = m.download.url.includes('format=xlsx') ? 'xlsx' : 'csv';
+                      downloadWithAuth(
+                        m.download.url,
+                        m.download.filename || `export.${inferredExt}`
+                      );
+                    }}
                   >
                     Download {m.download.filename || 'File'}
-                  </button>
-                </div>
-              )}
-
-              {m.openUpload && (
-                <div style={{ marginTop: 10 }}>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    Choose File to Upload
                   </button>
                 </div>
               )}

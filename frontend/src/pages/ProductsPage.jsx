@@ -11,12 +11,18 @@ const EMPTY_FORM = {
   brand: 'Blackberrys',
   category: '',
   base_price: '',
+  image_url: '',
   description: '',
-  sku: '',
-  size: 'M',
-  color: 'Navy',
-  initial_stock: '15',
 };
+
+function slugifyHandle(text) {
+  const slug = String(text || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return slug || `product-${Date.now()}`;
+}
 
 export function ProductsPage() {
   const { can } = useAuth();
@@ -38,7 +44,11 @@ export function ProductsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [formError, setFormError] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  const [detailProduct, setDetailProduct] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -54,8 +64,10 @@ export function ProductsPage() {
       if (Array.isArray(res.categories)) {
         setCategories(res.categories);
       } else {
-        const derived = Array.from(new Set(list.map((p) => p.category).filter(Boolean))).sort();
-        if (derived.length > 0 && categories.length === 0) setCategories(derived);
+        const derived = list.map((p) => p.category).filter(Boolean);
+        if (derived.length > 0) {
+          setCategories((prev) => Array.from(new Set([...prev, ...derived])).sort());
+        }
       }
     } catch (err) {
       setError(err);
@@ -77,6 +89,7 @@ export function ProductsPage() {
   function openCreateModal() {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setFormError(null);
     setFormOpen(true);
   }
 
@@ -88,39 +101,45 @@ export function ProductsPage() {
       brand: product.brand || 'Blackberrys',
       category: product.category || '',
       base_price: String(product.base_price ?? ''),
+      image_url: product.image_url || '',
       description: product.description || '',
-      sku: '',
-      size: 'M',
-      color: 'Navy',
-      initial_stock: '15',
     });
+    setFormError(null);
     setFormOpen(true);
+  }
+
+  async function openDetailModal(product) {
+    setDetailLoading(true);
+    setDetailProduct(product);
+    setError(null);
+    try {
+      const full = await api.getProduct(product.id);
+      setDetailProduct(full);
+    } catch (err) {
+      setDetailProduct(null);
+      setError(err);
+    } finally {
+      setDetailLoading(false);
+    }
   }
 
   async function handleFormSubmit(e) {
     e.preventDefault();
     setSaving(true);
+    setFormError(null);
     setError(null);
     try {
+      const title = form.title.trim();
+      const handle = form.handle.trim() || slugifyHandle(title);
       const payload = {
-        title: form.title.trim(),
-        handle: form.handle.trim() || undefined,
-        brand: form.brand.trim() || 'Blackberrys',
-        category: form.category.trim(),
+        title,
+        handle,
+        brand: form.brand.trim() || '',
+        category: form.category.trim() || null,
         base_price: Number(form.base_price),
-        description: form.description.trim(),
+        image_url: form.image_url.trim() || null,
+        description: form.description.trim() || null,
       };
-      if (!editing && form.sku.trim()) {
-        payload.variants = [
-          {
-            sku: form.sku.trim(),
-            size: form.size.trim() || 'M',
-            color: form.color.trim() || 'Default',
-            price: Number(form.base_price),
-            stock: Number(form.initial_stock || 0),
-          },
-        ];
-      }
       if (editing) {
         await api.updateProduct(editing.id, payload);
       } else {
@@ -129,7 +148,7 @@ export function ProductsPage() {
       setFormOpen(false);
       await loadProducts();
     } catch (err) {
-      setError(err);
+      setFormError(err);
     } finally {
       setSaving(false);
     }
@@ -171,7 +190,7 @@ export function ProductsPage() {
         <input
           type="text"
           className="input input-grow"
-          placeholder="Search by title, handle, or SKU..."
+          placeholder="Search by title, handle, or description..."
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
@@ -224,14 +243,15 @@ export function ProductsPage() {
                   <th>Price</th>
                   <th>Variants / SKUs</th>
                   <th>Total Stock</th>
-                  {(canWrite || canDelete) && <th>Actions</th>}
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((p) => {
-                  const variants = p.variants || [];
+                  const hasVariants = Array.isArray(p.variants);
+                  const variants = hasVariants ? p.variants : [];
                   const stockSum =
-                    p.total_stock ?? variants.reduce((sum, v) => sum + (v.stock || 0), 0);
+                    p.total_stock ?? (hasVariants ? variants.reduce((sum, v) => sum + (v.stock || 0), 0) : null);
                   return (
                     <tr key={p.id}>
                       <td>
@@ -241,11 +261,17 @@ export function ProductsPage() {
                         </div>
                       </td>
                       <td>
-                        <span className="badge">{p.category}</span>
+                        {p.category ? (
+                          <span className="badge">{p.category}</span>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)' }}>—</span>
+                        )}
                       </td>
                       <td className="mono">{Number(p.base_price).toLocaleString('en-IN')}</td>
                       <td>
-                        {variants.length > 0 ? (
+                        {!hasVariants ? (
+                          <span style={{ color: 'var(--text-muted)' }}>—</span>
+                        ) : variants.length > 0 ? (
                           <span className="mono">
                             {variants.length} ({variants[0].sku}
                             {variants.length > 1 ? `, +${variants.length - 1}` : ''})
@@ -254,31 +280,39 @@ export function ProductsPage() {
                           <span style={{ color: 'var(--text-muted)' }}>0</span>
                         )}
                       </td>
-                      <td className="mono">{stockSum}</td>
-                      {(canWrite || canDelete) && (
-                        <td>
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            {canWrite && (
-                              <button
-                                type="button"
-                                className="btn btn-sm"
-                                onClick={() => openEditModal(p)}
-                              >
-                                Edit
-                              </button>
-                            )}
-                            {canDelete && (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-danger"
-                                onClick={() => setDeleteTarget(p)}
-                              >
-                                Delete
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      )}
+                      <td className="mono">{stockSum === null ? '—' : stockSum}</td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => openDetailModal(p)}
+                          >
+                            View
+                          </button>
+                          {canWrite && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => openEditModal(p)}
+                            >
+                              Edit
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${canDelete ? 'btn-danger' : ''}`}
+                            title={
+                              canDelete
+                                ? 'Delete product'
+                                : 'Requires products:delete permission (returns 403)'
+                            }
+                            onClick={() => setDeleteTarget(p)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -299,6 +333,7 @@ export function ProductsPage() {
                 Close
               </button>
             </div>
+            <ErrorBanner error={formError} onDismiss={() => setFormError(null)} />
             <form onSubmit={handleFormSubmit}>
               <div className="field">
                 <label className="field-label" htmlFor="prod-title">
@@ -324,7 +359,6 @@ export function ProductsPage() {
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
                     placeholder="Shirts"
-                    required
                   />
                 </div>
                 <div className="field">
@@ -347,14 +381,14 @@ export function ProductsPage() {
               <div className="grid-2">
                 <div className="field">
                   <label className="field-label" htmlFor="prod-handle">
-                    Handle (optional)
+                    Handle (auto-slugified if blank)
                   </label>
                   <input
                     id="prod-handle"
                     className="input"
                     value={form.handle}
                     onChange={(e) => setForm({ ...form, handle: e.target.value })}
-                    placeholder="auto-generated"
+                    placeholder="auto-generated-from-title"
                     disabled={Boolean(editing)}
                   />
                 </div>
@@ -372,6 +406,20 @@ export function ProductsPage() {
               </div>
 
               <div className="field">
+                <label className="field-label" htmlFor="prod-image">
+                  Image URL (optional)
+                </label>
+                <input
+                  id="prod-image"
+                  type="url"
+                  className="input"
+                  value={form.image_url}
+                  onChange={(e) => setForm({ ...form, image_url: e.target.value })}
+                  placeholder="https://..."
+                />
+              </div>
+
+              <div className="field">
                 <label className="field-label" htmlFor="prod-desc">
                   Description
                 </label>
@@ -383,36 +431,6 @@ export function ProductsPage() {
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                 />
               </div>
-
-              {!editing && (
-                <div className="grid-2">
-                  <div className="field">
-                    <label className="field-label" htmlFor="prod-sku">
-                      Initial SKU (optional)
-                    </label>
-                    <input
-                      id="prod-sku"
-                      className="input"
-                      value={form.sku}
-                      onChange={(e) => setForm({ ...form, sku: e.target.value })}
-                      placeholder="BLK-SHRT-900-M"
-                    />
-                  </div>
-                  <div className="field">
-                    <label className="field-label" htmlFor="prod-stock">
-                      Initial Stock
-                    </label>
-                    <input
-                      id="prod-stock"
-                      type="number"
-                      min="0"
-                      className="input"
-                      value={form.initial_stock}
-                      onChange={(e) => setForm({ ...form, initial_stock: e.target.value })}
-                    />
-                  </div>
-                </div>
-              )}
 
               <div className="modal-footer">
                 <button
@@ -428,6 +446,60 @@ export function ProductsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {detailProduct && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card" style={{ maxWidth: 640 }}>
+            <div className="modal-header">
+              <h3 className="modal-title">{detailProduct.title}</h3>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setDetailProduct(null)}
+              >
+                Close
+              </button>
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>
+              <span className="mono">{detailProduct.handle}</span>
+              {detailProduct.brand ? ` · ${detailProduct.brand}` : ''}
+              {detailProduct.category ? ` · ${detailProduct.category}` : ''}
+            </div>
+            {detailLoading ? (
+              <div className="state-box">Loading variants...</div>
+            ) : Array.isArray(detailProduct.variants) && detailProduct.variants.length > 0 ? (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>SKU</th>
+                      <th>Size</th>
+                      <th>Color</th>
+                      <th>Price</th>
+                      <th>Stock</th>
+                      <th>Reorder</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detailProduct.variants.map((v) => (
+                      <tr key={v.id || v.sku}>
+                        <td className="mono">{v.sku}</td>
+                        <td>{v.size || '-'}</td>
+                        <td>{v.color || '-'}</td>
+                        <td className="mono">{Number(v.price).toLocaleString('en-IN')}</td>
+                        <td className="mono">{v.stock}</td>
+                        <td className="mono">{v.reorder_level}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="state-box">No variants found for this product.</div>
+            )}
           </div>
         </div>
       )}

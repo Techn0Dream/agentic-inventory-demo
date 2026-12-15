@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { ErrorBanner } from '../components/ErrorBanner.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useLocation } from 'react-router-dom';
 
 export function ImportExportPage() {
-  const { can } = useAuth();
+  const location = useLocation();
+  const { user, can } = useAuth();
   const canImport = can('import:run');
   const canExport = can('export:run');
 
@@ -27,7 +29,11 @@ export function ImportExportPage() {
     try {
       const res = await api.importData(kind, file, dryRun);
       setResult(res);
-      if (!dryRun) {
+      if (dryRun) {
+        setSuccessMsg(
+          `Dry-run complete: ${res.total} rows (${res.created} create, ${res.updated} update, ${res.failed} failed).`
+        );
+      } else {
         setSuccessMsg(
           `Import applied: ${res.created} created, ${res.updated} updated, ${res.failed} failed.`
         );
@@ -64,6 +70,11 @@ export function ImportExportPage() {
       </div>
 
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
+      {location.state?.promptUpload && (
+        <div className="alert alert-info" role="status">
+          Choose an inventory or sales CSV/XLSX file, then run a dry-run preview before applying it.
+        </div>
+      )}
       {successMsg && (
         <div className="alert alert-success">
           <span>{successMsg}</span>
@@ -116,16 +127,25 @@ export function ImportExportPage() {
         </div>
       )}
 
-      {canImport ? (
-        <div className="card">
-          <h2 style={{ margin: '0 0 8px', fontSize: 16 }}>Import Data</h2>
-          <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-muted)' }}>
-            {kind === 'inventory'
-              ? 'Expected columns: sku, stock, reorder_level (optional).'
-              : 'Expected columns: sku, quantity, unit_price, channel, region, sold_at.'}
-          </p>
+      <div className="card">
+        <h2 style={{ margin: '0 0 8px', fontSize: 16 }}>Import Data</h2>
+        <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-muted)' }}>
+          {kind === 'inventory'
+            ? 'Expected columns: sku, stock, reorder_level (optional).'
+            : 'Expected columns: sku, quantity, unit_price, channel, region, sold_at.'}
+        </p>
 
-          <div className="toolbar">
+        {!canImport && (
+          <div className="alert alert-info">
+            <span>
+              Your role (<span className="mono">{user?.role}</span>) lacks the{' '}
+              <span className="mono">import:run</span> permission. Submitting an import will
+              return <span className="mono">403 Forbidden</span>.
+            </span>
+          </div>
+        )}
+
+        <div className="toolbar">
             <select
               className="select"
               value={kind}
@@ -223,42 +243,39 @@ export function ImportExportPage() {
                 </h3>
                 {!result.preview || result.preview.length === 0 ? (
                   <div className="state-box">No valid rows to preview.</div>
-                ) : (
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          {Object.keys(result.preview[0]).map((col) => (
-                            <th key={col}>{col}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {result.preview.map((row, idx) => (
-                          <tr key={idx}>
-                            {Object.keys(result.preview[0]).map((col) => (
-                              <td key={col} className="mono">
-                                {String(row[col] ?? '')}
-                              </td>
+                ) : (() => {
+                  const previewCols = Array.from(
+                    new Set(result.preview.flatMap((row) => Object.keys(row)))
+                  );
+                  return (
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            {previewCols.map((col) => (
+                              <th key={col}>{col}</th>
                             ))}
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                        </thead>
+                        <tbody>
+                          {result.preview.map((row, idx) => (
+                            <tr key={idx}>
+                              {previewCols.map((col) => (
+                                <td key={col} className="mono">
+                                  {String(row[col] ?? '')}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )}
         </div>
-      ) : (
-        <div className="card">
-          <h2 style={{ margin: '0 0 6px', fontSize: 16 }}>Import Data</h2>
-          <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-            Bulk import requires the <span className="mono">import:run</span> permission (Admin or Inventory Manager).
-          </p>
-        </div>
-      )}
     </div>
   );
 }

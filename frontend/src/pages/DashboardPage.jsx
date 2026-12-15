@@ -79,7 +79,10 @@ export function DashboardPage() {
 
   function handleApply(e) {
     e.preventDefault();
-    runQuery(spec);
+    const clampedLimit = Math.min(Math.max(Number(spec.limit) || 10, 1), 50);
+    const nextSpec = clampedLimit === spec.limit ? spec : { ...spec, limit: clampedLimit };
+    if (nextSpec !== spec) setSpec(nextSpec);
+    runQuery(nextSpec);
   }
 
   return (
@@ -212,7 +215,12 @@ export function DashboardPage() {
               className="input"
               style={{ width: 80 }}
               value={spec.limit}
-              onChange={(e) => setSpec({ ...spec, limit: Number(e.target.value) || 10 })}
+              onChange={(e) =>
+                setSpec({
+                  ...spec,
+                  limit: Math.min(Math.max(Number(e.target.value) || 1, 1), 50),
+                })
+              }
               aria-label="Limit"
             />
             <button type="submit" className="btn btn-primary" disabled={loading}>

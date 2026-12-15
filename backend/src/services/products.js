@@ -32,6 +32,13 @@ export function getProduct(actor, id) {
   product.variants = db.prepare('SELECT * FROM variants WHERE product_id = ? ORDER BY id').all(id);
   return product;
 }
+export function getProductBySku(actor, sku) {
+  requirePermission(actor, 'products:read', 'products.get_by_sku', 'variant', sku);
+  const product = db.prepare('SELECT p.* FROM products p JOIN variants v ON v.product_id=p.id WHERE v.sku=?').get(sku);
+  if (!product) throw notFound('SKU not found.');
+  product.variants = db.prepare('SELECT * FROM variants WHERE product_id = ? ORDER BY id').all(product.id);
+  return product;
+}
 export function createProduct(actor, input) {
   requirePermission(actor, 'products:write', 'products.create', 'product', null, input);
   const data = parse(createSchema, input);
@@ -56,4 +63,10 @@ export function deleteProduct(actor, id) {
   db.prepare('DELETE FROM products WHERE id = ?').run(id);
   writeAudit(actor, 'products.delete', 'product', id);
   return { deleted: true };
+}
+
+export function authorizeProductDeletion(actor, id) {
+  requirePermission(actor, 'products:delete', 'products.delete', 'product', id);
+  if (!db.prepare('SELECT id FROM products WHERE id = ?').get(id)) throw notFound('Product not found.');
+  return { allowed: true, id: Number(id) };
 }

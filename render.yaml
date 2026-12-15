@@ -1,0 +1,59 @@
+envVarGroups:
+  - name: agentic-inventory-agent-secrets
+    envVars:
+      - key: AGENT_JWT_SECRET
+        generateValue: true
+
+services:
+  - type: web
+    name: agentic-inventory-backend
+    runtime: node
+    plan: starter
+    buildCommand: npm --prefix backend ci && npm --prefix frontend ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    disk:
+      name: agentic-inventory-sqlite
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATABASE_PATH
+        value: /var/data/app.db
+      - key: BRAND_URL
+        value: https://www.blackberrys.com
+      - key: JWT_SECRET
+        generateValue: true
+      - fromGroup: agentic-inventory-agent-secrets
+      - key: AGENT_TOKEN_TTL_SECONDS
+        value: "900"
+      - key: HUMAN_TOKEN_TTL_SECONDS
+        value: "28800"
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PROMPT_RATE_LIMIT_PER_HOUR
+        value: "20"
+      - key: DEMO_READONLY_AGENT_SECRET
+        generateValue: true
+      - key: DEMO_WRITER_AGENT_SECRET
+        generateValue: true
+
+  - type: web
+    name: agentic-inventory-mcp
+    runtime: node
+    plan: free
+    rootDir: mcp-server
+    buildCommand: npm ci
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: BACKEND_HOSTPORT
+        fromService:
+          type: web
+          name: agentic-inventory-backend
+          property: hostport
+      - fromGroup: agentic-inventory-agent-secrets

@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,18 +46,23 @@ function normalizeProduct(raw, brand) {
 }
 async function fetchProducts() {
   const brandUrl = (process.env.BRAND_URL || DEFAULT_BRAND_URL).replace(/\/$/, '');
+  try {
+    const cached = JSON.parse(await fs.readFile(rawPath, 'utf8'));
+    const cachedProducts = Array.isArray(cached) ? cached : cached.products;
+    if (cached.brand_url === brandUrl && Array.isArray(cachedProducts) && cachedProducts.length) return { brandUrl, products: cachedProducts.slice(0, 2500) };
+  } catch { /* fetch and refresh cache below */ }
   let products = [];
   try {
-    for (let page = 1; page <= 2; page += 1) {
+    for (let page = 1; page <= 10; page += 1) {
       const response = await fetch(`${brandUrl}/products.json?limit=250&page=${page}`, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
       if (!response.ok) throw new Error(`Brand request failed with HTTP ${response.status}`);
       const body = await response.json();
       const batch = Array.isArray(body) ? body : body.products;
       if (!Array.isArray(batch)) throw new Error('Brand response did not contain a products array.');
       products.push(...batch);
-      if (batch.length < 250 || products.length >= 300) break;
+      if (batch.length < 250 || products.length >= 2500) break;
     }
-    products = products.slice(0, 300);
+    products = products.slice(0, 2500);
     if (!products.length) throw new Error('Brand endpoint returned no products.');
     await fs.mkdir(path.dirname(rawPath), { recursive: true });
     await fs.writeFile(rawPath, `${JSON.stringify({ brand_url: brandUrl, fetched_at: new Date().toISOString(), products }, null, 2)}\n`);
@@ -104,7 +108,7 @@ export async function seedData({ reset = false } = {}) {
         .run(user.email, bcrypt.hashSync(user.password, 10), user.name, user.role);
     }
     for (const agent of DEMO_AGENTS) {
-      const secret = process.env[agent.client_id === 'agent-readonly' ? 'DEMO_READONLY_AGENT_SECRET' : 'DEMO_WRITER_AGENT_SECRET'] || randomBytes(32).toString('base64url');
+      const secret = process.env[agent.client_id === 'agent-readonly' ? 'DEMO_READONLY_AGENT_SECRET' : 'DEMO_WRITER_AGENT_SECRET'] || (agent.client_id === 'agent-readonly' ? 'DemoReadOnlyAgent@123' : 'DemoWriterAgent@123');
       db.prepare(`INSERT INTO agents (client_id,secret_hash,name,scopes,active) VALUES (?,?,?,?,1) ON CONFLICT(client_id) DO UPDATE SET name=excluded.name,scopes=excluded.scopes,active=1`)
         .run(agent.client_id, bcrypt.hashSync(secret, 10), agent.name, JSON.stringify(agent.scopes));
     }

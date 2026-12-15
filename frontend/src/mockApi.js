@@ -724,6 +724,48 @@ export async function mockRequest({ method, path, body, token, query = {}, file 
       };
     }
 
+    const listProductsMatch = /^(?:list|show)(?: me)? the first (\d+) products in the (.+?) category\.?$/i.exec(msg);
+    if (listProductsMatch) {
+      requirePerm(actor, 'products:read', 'products:read', 'product', '', { message: msg }, 'prompt');
+      const limit = Number(listProductsMatch[1]);
+      const category = listProductsMatch[2].trim().toLowerCase();
+      const categoryTerms = category.split(/\s+/).filter((term) => term.length > 3);
+      const matches = state.products.filter((product) => {
+        const productCategory = product.category.toLowerCase();
+        return productCategory === category || categoryTerms.some((term) => productCategory.includes(term));
+      }).slice(0, limit);
+      return {
+        reply: matches.length
+          ? `Found ${matches.length} products: ${matches.map((product) => `#${product.id} ${product.title}`).join('; ')}.`
+          : `No products found in the ${listProductsMatch[2]} category.`,
+        actions: [{ tool: 'list_products', status: 'ok', count: matches.length }],
+      };
+    }
+
+    const getProductMatch = /\bshow product id (\d+)\b/i.exec(msg);
+    if (getProductMatch) {
+      const id = Number(getProductMatch[1]);
+      requirePerm(actor, 'products:read', 'products:read', 'product', id, { message: msg }, 'prompt');
+      const product = state.products.find((entry) => entry.id === id);
+      if (!product) throw new ApiError(404, 'NOT_FOUND', `Product ID ${id} was not found.`);
+      const variants = state.variants.filter((variant) => variant.product_id === id);
+      return {
+        reply: `${product.title} (#${product.id}) has ${variants.length} variants: ${variants.map((variant) => `${variant.sku} (${variant.size}, stock ${variant.stock})`).join('; ')}.`,
+        actions: [{ tool: 'get_product', status: 'ok', productId: id, variants: variants.length }],
+      };
+    }
+
+    if (lower.includes('low-stock inventory items') || lower.includes('low stock inventory items')) {
+      requirePerm(actor, 'inventory:read', 'inventory:read', 'inventory', '', { message: msg }, 'prompt');
+      const lowStock = state.variants.filter((variant) => variant.stock <= variant.reorder_level);
+      return {
+        reply: lowStock.length
+          ? `${lowStock.length} low-stock variants: ${lowStock.slice(0, 10).map((variant) => `${variant.sku} (${variant.stock} left)`).join('; ')}.`
+          : 'There are no low-stock variants.',
+        actions: [{ tool: 'get_inventory', status: 'ok', low_stock: true, count: lowStock.length }],
+      };
+    }
+
     // Delete product command -> requires permission + confirmation
     if (lower.includes('delete product') || lower.startsWith('delete ')) {
       requirePerm(actor, 'products:delete', 'products:delete', 'product', '', { message: msg }, 'prompt');
@@ -758,7 +800,7 @@ export async function mockRequest({ method, path, body, token, query = {}, file 
     }
 
     // Set stock command
-    const stockMatch = /set stock of (?:sku\s+)?([a-z0-9-]+)\s+to\s+(\d+)/i.exec(msg);
+    const stockMatch = /(?:set stock of|set the stock for)\s+(?:sku\s+)?([a-z0-9-]+)\s+to\s+(\d+)/i.exec(msg);
     if (stockMatch) {
       const sku = stockMatch[1].toUpperCase();
       const stock = Number(stockMatch[2]);
@@ -772,6 +814,21 @@ export async function mockRequest({ method, path, body, token, query = {}, file 
       return {
         reply: `Updated stock for ${variant.sku} to ${stock} units.`,
         actions: [{ tool: 'update_stock', sku: variant.sku, stock }],
+      };
+    }
+
+    const stockDeltaMatch = /add\s+(\d+)\s+units?\s+to\s+(?:sku\s+)?([a-z0-9-]+)/i.exec(msg);
+    if (stockDeltaMatch) {
+      const delta = Number(stockDeltaMatch[1]);
+      const sku = stockDeltaMatch[2].toUpperCase();
+      requirePerm(actor, 'inventory:write', 'inventory:update', 'variant', sku, { delta }, 'prompt');
+      const variant = state.variants.find((entry) => entry.sku.toUpperCase() === sku);
+      if (!variant) throw new ApiError(404, 'NOT_FOUND', `SKU "${sku}" was not found.`);
+      variant.stock += delta;
+      recordAudit(actor, 'inventory:update', 'variant', variant.sku, { delta, stock: variant.stock }, 'ok', 'prompt');
+      return {
+        reply: `Added ${delta} units to ${variant.sku}. New stock is ${variant.stock}.`,
+        actions: [{ tool: 'update_stock', status: 'ok', sku: variant.sku, delta }],
       };
     }
 

@@ -5,6 +5,7 @@ import { AuditPage } from './pages/AuditPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { ImportExportPage } from './pages/ImportExportPage.jsx';
 import { InventoryPage } from './pages/InventoryPage.jsx';
+import { LandingPage } from './pages/LandingPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { ProductsPage } from './pages/ProductsPage.jsx';
 import { PromptPage } from './pages/PromptPage.jsx';
@@ -16,7 +17,7 @@ function RequireAuth({ children }) {
     return <div className="state-box" style={{ margin: 40 }}>Loading session...</div>;
   }
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/admin/login" replace />;
   }
   return children;
 }
@@ -27,7 +28,7 @@ function PublicOnlyLogin() {
     return <div className="state-box" style={{ margin: 40 }}>Loading session...</div>;
   }
   if (user) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/admin/dashboard" replace />;
   }
   return <LoginPage />;
 }
@@ -37,16 +38,18 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/admin/login" element={<PublicOnlyLogin />} />
           <Route path="/login" element={<PublicOnlyLogin />} />
           <Route
-            path="/"
+            path="/admin"
             element={
               <RequireAuth>
                 <Layout />
               </RequireAuth>
             }
           >
-            <Route index element={<Navigate to="/dashboard" replace />} />
+            <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="products" element={<ProductsPage />} />
             <Route path="inventory" element={<InventoryPage />} />
@@ -55,7 +58,14 @@ export default function App() {
             <Route path="prompt" element={<PromptPage />} />
             <Route path="audit" element={<AuditPage />} />
           </Route>
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/products" element={<Navigate to="/admin/products" replace />} />
+          <Route path="/inventory" element={<Navigate to="/admin/inventory" replace />} />
+          <Route path="/sales" element={<Navigate to="/admin/sales" replace />} />
+          <Route path="/import-export" element={<Navigate to="/admin/import-export" replace />} />
+          <Route path="/prompt" element={<Navigate to="/admin/prompt" replace />} />
+          <Route path="/audit" element={<Navigate to="/admin/audit" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

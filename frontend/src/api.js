@@ -119,6 +119,9 @@ export async function downloadWithAuth(url, fallbackFilename) {
     } catch {
       // Ignore non-JSON error bodies
     }
+    if (res.status === 401 && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
     throw new ApiError(
       res.status,
       payload?.error?.code || 'ERROR',

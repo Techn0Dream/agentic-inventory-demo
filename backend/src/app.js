@@ -2,7 +2,11 @@ import 'dotenv/config';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import rest from './routes/rest.js';
+import agent from './routes/agent.js';
 import { HttpError } from './errors.js';
 
 export const app = express();
@@ -13,6 +17,16 @@ app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes
 app.use(express.json({ limit: '1mb' }));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api', rest);
+app.use('/agent', agent);
+app.get('/openapi.json', (_req, res) => res.sendFile(path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'openapi.json')));
+const backendSrc = path.dirname(fileURLToPath(import.meta.url));
+const frontendDist = path.resolve(backendSrc, '../../frontend/dist');
+const frontendIndex = path.join(frontendDist, 'index.html');
+if (fs.existsSync(frontendDist)) app.use(express.static(frontendDist, { index: false }));
+app.get(/^(?!\/(?:api|agent)(?:\/|$)).*/, (_req, res, next) => {
+  if (fs.existsSync(frontendIndex)) return res.sendFile(frontendIndex);
+  return next();
+});
 app.use((_req, _res, next) => next(new HttpError(404, 'NOT_FOUND', 'Route not found.')));
 app.use((error, _req, res, _next) => {
   if (res.headersSent) return;

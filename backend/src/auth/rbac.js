@@ -7,6 +7,6 @@ export const ROLE_PERMISSIONS = Object.freeze({
 export function can(actor, permission) {
   if (!actor) return false;
   if (actor.permissions?.includes('*') || actor.permissions?.includes(permission)) return true;
-  if (actor.type === 'user') return (ROLE_PERMISSIONS[actor.role] || []).some((entry) => entry === '*' || entry === permission);
+  if (actor.type === 'user' || actor.type === 'prompt') return (ROLE_PERMISSIONS[actor.role] || []).some((entry) => entry === '*' || entry === permission);
   return actor.scopes?.includes(permission) === true;
 }

@@ -1,0 +1,20 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Agentic Inventory API", "version": "1.0.0" },
+  "servers": [{ "url": "/agent/v1" }],
+  "components": {
+    "securitySchemes": { "BearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" } },
+    "schemas": { "Envelope": { "type": "object", "properties": { "data": {}, "meta": { "type": "object" }, "error": { "type": ["object", "null"] } }, "required": ["data", "error"] } }
+  },
+  "security": [{ "BearerAuth": [] }],
+  "paths": {
+    "/token": { "post": { "security": [], "summary": "Exchange agent credentials for a scoped JWT", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["client_id", "secret"], "properties": { "client_id": { "type": "string" }, "secret": { "type": "string", "format": "password" } } } } } }, "responses": { "200": { "description": "Token issued" }, "401": { "description": "Invalid credentials" } } } },
+    "/validate": { "get": { "summary": "Validate token and return client scopes", "responses": { "200": { "description": "Token is valid" }, "401": { "description": "Invalid or expired token" } } } },
+    "/products": { "get": { "summary": "List products", "parameters": [{ "in": "query", "name": "q", "schema": { "type": "string" } }, { "in": "query", "name": "page", "schema": { "type": "integer", "minimum": 1 } }, { "in": "query", "name": "limit", "schema": { "type": "integer", "minimum": 1, "maximum": 200 } }], "responses": { "200": { "description": "Paginated products" } } }, "post": { "summary": "Create product; requires products:write", "responses": { "201": { "description": "Created product" }, "403": { "description": "Missing scope" } } } },
+    "/products/{id}": { "get": { "summary": "Get product", "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "integer" } }], "responses": { "200": { "description": "Product and variants" } } } },
+    "/inventory": { "get": { "summary": "List inventory", "responses": { "200": { "description": "Paginated inventory" } } } },
+    "/inventory/{sku}": { "patch": { "summary": "Set stock or apply a delta; requires inventory:write", "parameters": [{ "in": "path", "name": "sku", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Updated variant" }, "403": { "description": "Missing scope" } } } },
+    "/sales": { "get": { "summary": "List sales", "responses": { "200": { "description": "Paginated sales" } } } },
+    "/sales/summary": { "get": { "summary": "Summarize sales by an allowed dimension", "responses": { "200": { "description": "Sales summary" } } } }
+  }
+}

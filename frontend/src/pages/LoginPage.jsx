@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { IS_MOCK } from '../api.js';
 import { ErrorBanner } from '../components/ErrorBanner.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -25,7 +25,7 @@ export function LoginPage() {
     setBusy(true);
     try {
       await login(email, password);
-      navigate('/dashboard', { replace: true });
+      navigate('/admin/dashboard', { replace: true });
     } catch (err) {
       setError(err);
     } finally {
@@ -40,7 +40,7 @@ export function LoginPage() {
     setBusy(true);
     try {
       await login(cred.email, cred.pass);
-      navigate('/dashboard', { replace: true });
+      navigate('/admin/dashboard', { replace: true });
     } catch (err) {
       setError(err);
     } finally {
@@ -52,10 +52,11 @@ export function LoginPage() {
     <div className="login-page">
       <div className="login-card">
         <div style={{ marginBottom: 18 }}>
+          <Link to="/" className="login-back-link">← Public site</Link>
           <h1 className="page-title">Inventory Admin</h1>
           <p className="page-subtitle">
             Sign in to manage catalog, stock, sales, and analytics
-            {IS_MOCK ? ' (Mock Mode)' : ''}.
+            {IS_MOCK ? ' in the demo workspace.' : '.'}
           </p>
         </div>
 

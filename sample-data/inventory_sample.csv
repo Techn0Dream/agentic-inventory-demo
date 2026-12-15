@@ -1,0 +1,29 @@
+sku,stock,price,reorder_level,size,color,product_handle,product_title
+8909520548714,29,1499,5,38,,black-textured-leather-belt-dylan,Black Textured Leather Belt - Dylan
+8909520548721,54,1499,5,42,,black-textured-leather-belt-dylan,Black Textured Leather Belt - Dylan
+8909520548707,31,1499,5,34,,black-textured-leather-belt-dylan,Black Textured Leather Belt - Dylan
+8909520082980,33,6999,5,5,,black-boots-crust-leather-product-buck,Black Leather Boots With Zipper - Buck
+8909520082997,8,6999,5,6,,black-boots-crust-leather-product-buck,Black Leather Boots With Zipper - Buck
+8909520083000,12,6999,5,7,,black-boots-crust-leather-product-buck,Black Leather Boots With Zipper - Buck
+8909520083048,56,6999,5,5,,brown-boots-crust-leather-product-buck,Brown Leather Boots With Zipper - Buck
+8909520083055,48,6999,5,6,,brown-boots-crust-leather-product-buck,Brown Leather Boots With Zipper - Buck
+8909520083062,8,6999,5,7,,brown-boots-crust-leather-product-buck,Brown Leather Boots With Zipper - Buck
+8909520551264,53,4599,5,28,,black-solid-trouser-quaf,Black Solid Trouser - Quaf
+8909520551271,33,4599,5,30,,black-solid-trouser-quaf,Black Solid Trouser - Quaf
+8909520551288,23,4599,5,32,,black-solid-trouser-quaf,Black Solid Trouser - Quaf
+8909520551424,17,3799,5,28,,dark-olive-textured-trouser-menelo,Dark Olive Textured Trouser - Menelo
+8909520551431,52,3799,5,30,,dark-olive-textured-trouser-menelo,Dark Olive Textured Trouser - Menelo
+8909520551448,56,3799,5,32,,dark-olive-textured-trouser-menelo,Dark Olive Textured Trouser - Menelo
+8909520550861,46,4599,5,28,,grey-solid-trouser-glide,Grey Solid Trouser - Glide
+8909520550878,2,4599,5,30,,grey-solid-trouser-glide,Grey Solid Trouser - Glide
+8909520550885,58,4599,5,32,,grey-solid-trouser-glide,Grey Solid Trouser - Glide
+8909520551349,13,3799,5,28,,grey-textured-trouser-menelo,Grey Textured Trouser - Menelo
+8909520551356,15,3799,5,30,,grey-textured-trouser-menelo,Grey Textured Trouser - Menelo
+8909520551363,15,3799,5,32,,grey-textured-trouser-menelo,Grey Textured Trouser - Menelo
+8909520549278,61,3399,5,36,,black-unwrinkle-textured-shirt-pine,Black Unwrinkle Textured Shirt - Pine
+8909520549285,45,3399,5,38,,black-unwrinkle-textured-shirt-pine,Black Unwrinkle Textured Shirt - Pine
+8909520549292,41,3399,5,39,,black-unwrinkle-textured-shirt-pine,Black Unwrinkle Textured Shirt - Pine
+8909520531327,59,3399,5,36,,blue-giza-cotton-textured-shirt-violet,Blue Giza Cotton Textured Shirt - Violet
+BAD-NEGATIVE-STOCK,-3,1499,5,M,,black-textured-leather-belt-dylan,Black Textured Leather Belt - Dylan
+BAD-NONNUMERIC-PRICE,8,not-a-number,5,L,,black-textured-leather-belt-dylan,Black Textured Leather Belt - Dylan
+,6,899,5,S,,black-textured-leather-belt-dylan,Black Textured Leather Belt - Dylan

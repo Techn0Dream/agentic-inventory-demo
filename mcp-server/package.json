@@ -1,0 +1,8 @@
+{
+  "name": "agentic-inventory-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node src/server.js", "test": "node --test", "test:client": "node scripts/smoke-client.js" },
+  "dependencies": { "@modelcontextprotocol/sdk": "^1.12.1", "express": "^4.21.2", "zod": "^3.25.0" }
+}

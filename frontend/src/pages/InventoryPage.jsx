@@ -37,11 +37,21 @@ export function InventoryPage() {
         low_stock: lowStockOnly ? 'true' : undefined,
       });
       const list = res.items || res.variants || res.data || [];
+      const nextTotal = res.total ?? res.meta?.total ?? list.length;
       setItems(list);
-      setTotal(res.total ?? res.meta?.total ?? list.length);
-      setLowStockCount(
-        res.low_stock_count ?? list.filter((i) => i.stock <= (i.reorder_level ?? 5)).length
-      );
+      setTotal(nextTotal);
+      if (res.low_stock_count !== undefined) {
+        setLowStockCount(res.low_stock_count);
+      } else if (lowStockOnly && !q) {
+        setLowStockCount(nextTotal);
+      } else {
+        try {
+          const lowRes = await api.getInventory({ low_stock: 'true', page: 1, limit: 1 });
+          setLowStockCount(lowRes.total ?? lowRes.meta?.total ?? 0);
+        } catch {
+          setLowStockCount(list.filter((i) => i.stock <= (i.reorder_level ?? 5)).length);
+        }
+      }
     } catch (err) {
       setError(err);
     } finally {
@@ -113,7 +123,7 @@ export function InventoryPage() {
         <input
           type="text"
           className="input input-grow"
-          placeholder="Search by SKU, product, or category..."
+          placeholder="Search by SKU, product, size, or color..."
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
@@ -182,6 +192,14 @@ export function InventoryPage() {
                             style={{ width: 84, padding: '4px 6px' }}
                             value={draftStock}
                             onChange={(e) => setDraftStock(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                saveInlineStock(row.sku);
+                              } else if (e.key === 'Escape') {
+                                setEditingSku(null);
+                              }
+                            }}
                             aria-label={`Stock for ${row.sku}`}
                           />
                         ) : (
