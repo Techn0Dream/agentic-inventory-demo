@@ -1,0 +1,28 @@
+import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
+import { login, humanAuth } from '../auth/human.js';
+import * as products from '../services/products.js';
+import * as inventory from '../services/inventory.js';
+import * as sales from '../services/sales.js';
+import { listAudit, resetDemoData } from '../services/admin.js';
+import { HttpError, notFound, validation } from '../errors.js';
+
+const router = Router();
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false, handler: (_req, _res, next) => next(new HttpError(429, 'RATE_LIMITED', 'Too many login attempts. Try again later.')) });
+const idParam = (value) => { const result = z.coerce.number().int().positive().safeParse(value); if (!result.success) throw validation('id must be a positive integer.'); return result.data; };
+router.post('/auth/login', loginLimiter, (req, res, next) => { try { res.json(login(req.body)); } catch (error) { next(error); } });
+router.use(humanAuth);
+router.get('/me', (req, res) => res.json({ user: req.user }));
+router.get('/products', (req, res, next) => { try { res.json(products.listProducts(req.actor, req.query)); } catch (e) { next(e); } });
+router.post('/products', (req, res, next) => { try { res.status(201).json(products.createProduct(req.actor, req.body)); } catch (e) { next(e); } });
+router.get('/products/:id', (req, res, next) => { try { res.json(products.getProduct(req.actor, idParam(req.params.id))); } catch (e) { next(e); } });
+router.patch('/products/:id', (req, res, next) => { try { res.json(products.updateProduct(req.actor, idParam(req.params.id), req.body)); } catch (e) { next(e); } });
+router.delete('/products/:id', (req, res, next) => { try { res.json(products.deleteProduct(req.actor, idParam(req.params.id))); } catch (e) { next(e); } });
+router.get('/inventory', (req, res, next) => { try { res.json(inventory.listInventory(req.actor, req.query)); } catch (e) { next(e); } });
+router.patch('/inventory/:sku', (req, res, next) => { try { res.json(inventory.updateStock(req.actor, req.params.sku, req.body)); } catch (e) { next(e); } });
+router.get('/sales', (req, res, next) => { try { res.json(sales.listSales(req.actor, req.query)); } catch (e) { next(e); } });
+router.get('/audit', (req, res, next) => { try { res.json(listAudit(req.actor, req.query)); } catch (e) { next(e); } });
+router.post('/admin/reset', async (req, res, next) => { try { res.json(await resetDemoData(req.actor)); } catch (e) { next(e); } });
+router.all(['/import/*','/export/*','/dashboard','/prompt','/prompt/confirm'], (_req, _res, next) => next(notFound('This endpoint is outside the implemented backend foundation.')));
+export default router;
